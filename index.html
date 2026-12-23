@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#06111f">
+<link rel="manifest" href="manifest.webmanifest">
+<title>JARVIS | Personal Assistant</title>
+<style>
+:root{color-scheme:dark;--bg:#06111f;--panel:#0b1b2d;--line:#174467;--blue:#43c8ff;--muted:#91aabd}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 20%,#102c46,var(--bg) 65%);color:#eaf7ff;font:16px system-ui,Arial,sans-serif;min-height:100vh}
+header{text-align:center;padding:24px 16px 8px}h1{margin:0;color:var(--blue);letter-spacing:.28em;font-size:clamp(24px,6vw,34px)}header p{color:var(--muted);font-size:12px;letter-spacing:.15em}
+main{width:min(720px,94vw);margin:auto;padding:10px 0 30px}.status{text-align:center;color:var(--muted);font-size:13px;margin:10px}
+.orb{height:170px;width:170px;margin:22px auto;border:2px solid var(--blue);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#1a5a80,#092039 65%);box-shadow:0 0 25px #0787bf66,inset 0 0 25px #0787bf66;transition:.25s}
+.orb.active{box-shadow:0 0 55px #16bfff,inset 0 0 40px #16bfff;transform:scale(1.04)}.orb span{font-size:54px;color:#d4f4ff}
+.controls,.composer{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button{border:1px solid #4abfea;background:#087eae;color:white;padding:12px 18px;border-radius:24px;font-weight:650}
+button.secondary{background:#10283c}button:disabled{opacity:.5}
+.panel{background:#0b1b2ddd;border:1px solid var(--line);border-radius:16px;padding:16px;margin:16px 0}
+.panel h2{font-size:13px;letter-spacing:.13em;color:var(--blue);margin:0 0 12px}
+#chat{height:230px;overflow:auto;line-height:1.5;font-size:14px}
+.msg{margin:9px 0;overflow-wrap:anywhere}.who{color:var(--blue);font-weight:700}
+input{min-width:0;flex:1;background:#071626;border:1px solid var(--line);border-radius:22px;padding:12px;color:white}
+.note{font-size:12px;color:var(--muted);line-height:1.5}.right{display:flex;justify-content:space-between;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+<header><h1>J.A.R.V.I.S</h1><p>PERSONAL ASSISTANT • PROTOTYPE 01</p></header>
+<main>
+  <div class="status" id="status" role="status">STANDBY · Tap Activate to begin</div>
+  <div class="orb" id="orb" aria-label="JARVIS status"><span>◉</span></div>
+  <div class="controls">
+    <button id="activate">Activate microphone</button>
+    <button class="secondary" id="sleep">Sleep</button>
+  </div>
+  <section class="panel">
+    <div class="right"><h2>CONVERSATION</h2><button class="secondary" id="clear">Clear</button></div>
+    <div id="chat" aria-live="polite"><div class="msg"><span class="who">JARVIS</span> · Prototype online. Say “Jarvis” followed by a command.</div></div>
+  </section>
+  <section class="panel">
+    <h2>TYPE A COMMAND</h2>
+    <div class="composer"><input id="command" placeholder="Try: what time is it?" autocomplete="off"><button id="send">Send</button></div>
+  </section>
+  <section class="panel">
+    <h2>CAPABILITIES & PRIVACY</h2>
+    <p class="note">This first build can answer a few local commands and speak responses. It does not yet contain a connected AI model, cloud memory, live web search, or device-control permissions. Microphone listening works only while this page is open and active. Speech recognition support depends on your browser and may use its online service.</p>
+    <p class="note">Never paste passwords, private messages, or API keys into this prototype.</p>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let recognition=null, listening=false, armed=false, restart=false;
+const supported=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+function add(who,text){const row=document.createElement('div');row.className='msg';const label=document.createElement('span');label.className='who';label.textContent=who;row.append(label,document.createTextNode(' · '+text));$('chat').append(row);$('chat').scrollTop=$('chat').scrollHeight}
+function say(text){add('JARVIS',text);if('speechSynthesis'in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-IN';u.rate=.96;speechSynthesis.speak(u)}}
+function setStatus(text,on=false){$('status').textContent=text;$('orb').classList.toggle('active',on)}
+function answer(raw){
+ const c=raw.toLowerCase().trim();let a;
+ if(/\b(hello|hi|hey)\b/.test(c)) a='Hello. I am online and ready.';
+ else if(c.includes('your name')||c.includes('who are you')) a='I am JARVIS, your personal assistant prototype.';
+ else if(c.includes('time')) a='The time is '+new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+ else if(c.includes('date')||c.includes('day')) a='Today is '+new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ else if(c.includes('help')||c.includes('what can you do')) a='For now I can tell you the time and date, greet you, and explain that I am a prototype. AI, memory, web search and automation are not connected yet.';
+ else a='I heard: '+raw+'. That command needs the AI brain, which is not connected in this first build.';
+ say(a);setStatus(listening?'LISTENING FOR “JARVIS”':'STANDBY',listening);
+}
+function submitText(){const v=$('command').value.trim();if(!v)return;add('YOU',v);$('command').value='';answer(v)}
+function start(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){setStatus('Speech recognition is not supported in this browser');return}
+ if(listening)return;
+ recognition=new SR();recognition.lang='en-IN';recognition.continuous=true;recognition.interimResults=false;
+ listening=true;restart=true;setStatus('REQUESTING MICROPHONE…',true);
+ recognition.onstart=()=>setStatus('LISTENING FOR “JARVIS”',true);
+ recognition.onresult=e=>{const r=e.results[e.results.length-1];if(!r.isFinal)return;const text=r[0].transcript.trim();if(!text)return;add('YOU',text);const lower=text.toLowerCase();if(/\bjarvis\b/.test(lower)){const command=lower.replace(/\bjarvis\b/g,'').replace(/^[\s,]+/,'').trim();if(command){armed=false;answer(command)}else{armed=true;say('Yes? I am listening.')}}else if(armed){armed=false;answer(text)}};
+ recognition.onerror=e=>{setStatus('VOICE ERROR: '+e.error+' · Tap Activate to retry',false);if(e.error==='not-allowed'||e.error==='service-not-allowed'){listening=false;restart=false}};
+ recognition.onend=()=>{if(restart&&listening){setTimeout(()=>{try{recognition.start()}catch(e){}},500)}else{setStatus('STANDBY',false)}};
+ try{recognition.start()}catch(e){listening=false;restart=false;setStatus('Could not start microphone. Try again.')}
+}
+function stop(){listening=false;restart=false;armed=false;if(recognition){try{recognition.stop()}catch(e){}}if('speechSynthesis'in window)speechSynthesis.cancel();setStatus('STANDBY · Microphone stopped',false)}
+$('activate').addEventListener('click',start);$('sleep').addEventListener('click',stop);$('send').addEventListener('click',submitText);$('command').addEventListener('keydown',e=>{if(e.key==='Enter')submitText()});$('clear').addEventListener('click',()=>{$('chat').replaceChildren()});
+if('serviceWorker'in navigator && location.protocol.startsWith('http')) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
